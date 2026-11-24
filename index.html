@@ -872,7 +872,7 @@ img.avatar{object-fit:cover;padding:0}
 .icard .itools .dots{position:static}
 .icard.sel .cimg{outline:3px solid var(--honey);outline-offset:-1px}
 /* Menú contextual */
-.pop{position:fixed;z-index:80;min-width:230px;max-width:300px;max-height:70vh;overflow:auto;background:var(--surface-2);border:1px solid var(--line-2,var(--line));border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.6);padding:6px}
+.ctxpop{position:fixed;z-index:80;min-width:230px;max-width:300px;max-height:70vh;overflow:auto;background:var(--surface-2);border:1px solid var(--line-2,var(--line));border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.6);padding:6px}
 .pop-h{font-size:12px;color:var(--faint);padding:6px 10px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pop-sub{display:flex;align-items:center;gap:6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--honey-2);padding:8px 10px 2px}
 .pop-sub .ico{width:13px;height:13px}
@@ -938,6 +938,12 @@ img.avatar{object-fit:cover;padding:0}
 .th-sort:hover .ar,.th-sort.on .ar{opacity:1}
 .th-sort.on{color:var(--honey-2)}
 .btn.on-wish{border-color:#7F77DD;color:#CECBF6}
+.cur-list{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:rgba(0,0,0,.15)}
+.cur-list summary{cursor:pointer;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--honey-2);list-style:none}
+.cur-list summary::-webkit-details-marker{display:none}
+.cur-list summary .ico{width:16px;height:16px}
+.cur-list[open] summary{margin-bottom:8px}
+.cur-list textarea{font-family:ui-monospace,Menlo,monospace;font-size:13px}
 .hovcard{position:fixed;left:0;top:0;width:250px;border-radius:12px;z-index:90;pointer-events:none;box-shadow:0 18px 40px rgba(0,0,0,.7)}
 @media (max-width:640px){
   .tlist{columns:1}
@@ -991,6 +997,7 @@ img.avatar{object-fit:cover;padding:0}
 .pundo svg{width:26px;height:26px}
 .pundo:active{transform:scale(.92);background:rgba(242,181,46,.2)}
 .pundo.off{opacity:.35}
+.pundo.back{border-color:#B5D4F4;color:#B5D4F4;box-shadow:0 0 12px rgba(55,138,221,.5)}
 @container prot (min-height:380px){.pundo{width:64px;height:64px}.pundo svg{width:32px;height:32px}}
 @container prot (max-height:220px){.pundo{width:46px;height:46px}}
 /* Botón central: ¿Quién empieza? → PLAY */
@@ -1002,9 +1009,19 @@ img.avatar{object-fit:cover;padding:0}
 .hub.who{animation:hubBreath 1.8s ease-in-out infinite}
 .hub.start .hexi svg{width:40px;height:40px}
 .hub.start .hexi small{font-size:13px;letter-spacing:.16em}
-/* Botón central redondo (antes hexágono) */
-.hub{width:84px;height:84px;aspect-ratio:1}
-.hub.who,.hub.start{width:106px;height:106px}
+/* Evita que el celular agrande letras por su cuenta (rompía «¡ELEGIDO!» y otros textos de la mesa) */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* Resultado de los dados: la palabra completa siempre cabe en la celda */
+.roll{font-size:min(calc(var(--fs) * .85), 12cqw, 26cqh);white-space:nowrap;padding:0 4%;text-align:center}
+.roll small{font-size:min(14px, 4.2cqw);max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbl .startflag{white-space:normal;max-width:min(260px, 70cqw);font-size:min(13px, 3.6cqw)}
+/* Botón central redondo, del mismo tamaño que el logo en todos sus estados */
+.hub,.hub.who,.hub.start{width:84px;height:84px;aspect-ratio:1}
+.hub.who .hexi,.hub.start .hexi{gap:1px}
+.hub.who .hexi svg{width:22px;height:22px}
+.hub.who .hexi small{font-size:7.5px;letter-spacing:.02em;line-height:1.1}
+.hub.start .hexi svg{width:26px;height:26px}
+.hub.start .hexi small{font-size:10px;letter-spacing:.1em}
 .hexo,.hexi{clip-path:none!important;border-radius:50%}
 .hexo{padding:4px}
 .hubalt{position:absolute;left:50%;top:calc(50% + 64px);transform:translateX(-50%);z-index:41;background:rgba(14,10,6,.85);border:1px solid rgba(242,181,46,.55);color:var(--honey-2);border-radius:999px;padding:5px 12px;font-size:11px;font-weight:800;letter-spacing:.06em;cursor:pointer}
@@ -1272,6 +1289,7 @@ let data = { inv:{}, decks:[], wish:{}, invCats:[] }; // inventario, mazos, wish
 let view = { tab:'decks', deckId:null, statusFilter:null };
 let deckFilter = { q:'', colors:new Set(), format:'', sort:'recent' };
 let invQuery = '', wishQuery = '';
+let wishSel = new Set(), wishDelSure = false, wishRowsShown = [];   // selección y orden visible de la wishlist
 let usageCache = null;
 
 // ---------- Datos del usuario en Firestore ----------
@@ -2587,7 +2605,7 @@ function openPop(anchor, html){
   closePop();
   const r = anchor.getBoundingClientRect();
   const el = document.createElement('div');
-  el.className = 'pop'; el.id = 'pop'; el.innerHTML = html;
+  el.className = 'ctxpop'; el.id = 'pop'; el.innerHTML = html;
   document.body.appendChild(el);
   const w = el.offsetWidth, h = el.offsetHeight;
   let x = r.right - w, y = r.bottom + 6;
@@ -2675,6 +2693,7 @@ function renderWish(){
   <div class="page-h band" style="${bandStyle(2)}">
     <div><div class="kicker">La próxima ronda</div><h1>Wishlist</h1><p>Lo que te falta para tus mazos y lo que quieres conseguir.</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" data-act="copyWish" title="Copia la lista en formato «cantidad nombre» para pegarla en Moxfield">${I.edit}Copiar lista</button>
       <button class="btn" data-act="exportWish">${I.download}Descargar Excel</button>
       <button class="btn primary" data-act="addWish">${I.plus}Agregar carta</button>
     </div>
@@ -2686,16 +2705,19 @@ function renderWish(){
       ${pending.length ? `<div><button class="btn sm" style="margin-top:6px" data-act="addAllMissing">Agregar todos</button></div>` : ''}</div>
   </div>
   <div class="toolbar"><div class="search">${I.search}<input class="input" id="wq" placeholder="Buscar en la wishlist" value="${esc(wishQuery)}"></div></div>
+  <div class="selbar-m"><label class="selall"><input type="checkbox" class="wishSelAll"> Seleccionar todos</label></div>
   <div class="tbl-wrap"><table>
-    <thead><tr><th></th><th>Carta</th><th>Cantidad</th><th>Para</th><th>Inventario</th><th>Nota</th><th></th></tr></thead>
+    <thead><tr><th></th><th>Carta</th><th>Cantidad</th><th>Para</th><th>Inventario</th><th>Nota</th><th class="th-sel"><label class="selall"><input type="checkbox" class="wishSelAll"> Seleccionar todos</label></th></tr></thead>
     <tbody id="wishBody"></tbody>
-  </table></div>`;
+  </table></div>
+  <div class="selbar" id="wishSelBar"></div>`;
   $('#wq').addEventListener('input', e => { wishQuery = e.target.value; renderWishBody(); });
   renderWishBody();
 }
 function renderWishBody(){
   const q = key(wishQuery);
   const rows = Object.values(data.wish).filter(w => !q || key(w.name).includes(q)).sort((a,b) => b.added - a.added);
+  wishRowsShown = rows.map(w => w.name);
   if(!Object.keys(data.wish).length){
     $('#wishBody').innerHTML = `<tr><td colspan="7"><div class="empty" style="border:none"><b>No hay nada pendiente en la barra</b>Agrega cartas aquí o con la estrella dentro de un mazo.</div></td></tr>`;
     return;
@@ -2705,8 +2727,8 @@ function renderWishBody(){
     const decks = Object.entries(w.decks || {}).map(([id, n]) => { const [did, b] = id.split('~'); const d = data.decks.find(x => x.id === did); return d ? `<span class="chip mana">${esc(d.name)}${b ? ' · ' + boardName(b) : ''}${n>1?' ×'+n:''}</span>` : ''; }).join('');
     const inv = i.free > 0 ? `<span class="chip info">${i.free} libre(s)</span>` : i.owned > 0 ? `<span class="chip warn">Todas asignadas</span>` : `<span class="chip">No la tengo</span>`;
     return `<tr>
-      <td>${c.small ? `<img class="thumb" src="${c.small}" alt="" loading="lazy">` : '<div class="thumb ph"></div>'}</td>
-      <td class="cname"><b>${esc(c.name || w.name)}</b><small>${esc(c.type || '')}</small></td>
+      <td><button class="thumb-btn" data-act="wishDetail" data-card="${esc(w.name)}" data-hover="${esc(w.name)}" title="Ver detalle">${c.small ? `<img class="thumb" src="${c.small}" alt="" loading="lazy">` : '<div class="thumb ph"></div>'}</button></td>
+      <td class="cname"><button class="cn-btn" data-act="wishDetail" data-card="${esc(w.name)}" data-hover="${esc(w.name)}"><b>${esc(c.name || w.name)}</b></button><small>${esc(c.type || '')}</small></td>
       <td data-l="Cantidad"><b style="font-size:16px">${wishTotal(w)}</b></td>
       <td data-l="Para"><span>${decks}${w.manual ? `<span class="chip">Manual ×${w.manual}</span>` : ''}</span></td>
       <td data-l="Inventario">${inv}</td>
@@ -2714,12 +2736,40 @@ function renderWishBody(){
       <td class="act-cell" style="white-space:nowrap">
         <button class="btn sm" data-act="bought" data-card="${esc(w.name)}" title="Suma estas copias a tu inventario y la quita de la wishlist">${I.bag}Ya la compré</button>
         <button class="btn ghost sm danger" data-act="delWish" data-card="${esc(w.name)}" title="Quitar">${I.trash}</button>
+        <label class="selbox" title="Seleccionar"><input type="checkbox" data-wsel="${esc(key(w.name))}" ${wishSel.has(key(w.name)) ? 'checked' : ''}></label>
       </td>
     </tr>`;
   }).join('') || `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px">Ninguna carta coincide.</td></tr>`;
   document.querySelectorAll('[data-wnote]').forEach(inp => inp.addEventListener('change', e => {
     const w = data.wish[key(e.target.dataset.wnote)]; if(w){ w.note = e.target.value; saveData(); }
   }));
+  // Selección (solo lo que se ve con la búsqueda)
+  const visible = rows.map(w => key(w.name));
+  [...wishSel].forEach(k => { if(!visible.includes(k)) wishSel.delete(k); });
+  document.querySelectorAll('[data-wsel]').forEach(cb => cb.addEventListener('change', e => { e.target.checked ? wishSel.add(e.target.dataset.wsel) : wishSel.delete(e.target.dataset.wsel); wishDelSure = false; syncWishSel(visible); }));
+  document.querySelectorAll('.wishSelAll').forEach(cb => { cb.onchange = e => { if(e.target.checked) visible.forEach(k => wishSel.add(k)); else wishSel.clear(); document.querySelectorAll('[data-wsel]').forEach(x => x.checked = wishSel.has(x.dataset.wsel)); wishDelSure = false; syncWishSel(visible); }; });
+  syncWishSel(visible);
+}
+function syncWishSel(visible){
+  const n = wishSel.size, all = visible.length > 0 && visible.every(k => wishSel.has(k));
+  document.querySelectorAll('.wishSelAll').forEach(cb => { cb.checked = all; cb.disabled = !visible.length; });
+  document.querySelectorAll('[data-wsel]').forEach(x => x.closest('tr').classList.toggle('sel', wishSel.has(x.dataset.wsel)));
+  const bar = $('#wishSelBar'); if(!bar) return;
+  bar.classList.toggle('on', n > 0);
+  bar.innerHTML = n ? `<span><b>${n}</b> carta(s) seleccionada(s)</span><button class="btn ghost sm" data-act="wishSelClear">Quitar selección</button><button class="btn sm" data-act="copyWish" data-sel="1">${I.edit}Copiar</button><button class="btn sm" data-act="exportWish" data-sel="1">${I.download}Excel</button><button class="btn sm danger-solid" data-act="wishSelDel">${I.trash}${wishDelSure ? 'Toca otra vez para confirmar' : `Eliminar ${n}`}</button>` : '';
+}
+// Texto «cantidad nombre» para Moxfield (todas o solo las seleccionadas)
+const wishList = sel => Object.values(data.wish).filter(w => !sel || wishSel.has(key(w.name))).sort((a, b) => a.name.localeCompare(b.name));
+function openWishDetail(name){
+  const list = wishRowsShown.length ? [...wishRowsShown] : [name];
+  let idx = list.findIndex(n => key(n) === key(name)); if(idx < 0){ list.unshift(name); idx = 0; }
+  cdState = { mode:'wish', list, idx }; renderDetail();
+}
+// Tras comprar o quitar una carta desde el detalle de la wishlist, pasa a la siguiente
+function wishDetailAfter(name){
+  if(!cdState || cdState.mode !== 'wish') return;
+  cdState.list = cdState.list.filter(n => key(n) !== key(name));
+  if(!cdState.list.length) closeModal(); else { cdState.idx = Math.min(cdState.idx, cdState.list.length - 1); renderDetail(); }
 }
 // Cartas que faltan en algún mazo y aún no están en la wishlist para ese mazo
 function pendingMissing(){
@@ -2857,9 +2907,10 @@ function versionsHtml(name, mode, cur){
 function renderDetail(){
   if(!cdState) return;
   const name = cdState.list[cdState.idx];
-  const inv = cdState.mode === 'inv', top = cdState.mode === 'top';
-  let d = null, c = null, board = 'main';
-  if(inv){ const r = data.inv[key(name)]; c = r ? { ...r } : { name, qty:0 }; }
+  const inv = cdState.mode === 'inv', top = cdState.mode === 'top', wish = cdState.mode === 'wish';
+  let d = null, c = null, board = 'main', wE = null;
+  if(wish){ wE = data.wish[key(name)]; if(!wE){ closeModal(); return; } c = { name:wE.name, qty:wishTotal(wE) }; }
+  else if(inv){ const r = data.inv[key(name)]; c = r ? { ...r } : { name, qty:0 }; }
   else if(top){ d = data.decks.find(x => x.id === cdState.deckId); if(!d){ closeModal(); return; } c = { name, qty:0 }; board = 'top'; }
   else {
     d = data.decks.find(x => x.id === cdState.deckId); if(!d){ closeModal(); return; }
@@ -2871,8 +2922,10 @@ function renderDetail(){
   const pt = e.pow != null && e.pow !== undefined ? `${e.pow} / ${e.tou}` : e.loy != null ? `Lealtad ${e.loy}` : e.def != null ? `Defensa ${e.def}` : '';
   const legal = e.legal ? Object.keys(LEGAL_LBL).filter(f => e.legal[f]).map(f => { const st = LEGAL_ST[e.legal[f]] || LEGAL_ST.not_legal; return `<span class="lg ${st[0]}" title="${st[1]}">${LEGAL_LBL[f]}</span>`; }).join('') : '';
   const myDecks = data.decks.filter(x => x.cards.some(y => key(y.name) === key(c.name)));
-  const s = !inv && board === 'main' ? cardStatus(c) : null;
- const imgBlock = top
+  const s = d && !inv && !wish && !top && board === 'main' ? cardStatus(c) : null;
+  const imgBlock = wish
+    ? `<div class="mcard" style="position:relative">${cardImg(c.name)}</div><div class="cd-st chip" style="border-color:#7F77DD;color:#CECBF6">En tu wishlist · ×${c.qty}</div>`
+    : top
     ? `<div class="mcard" style="position:relative">${cardImg(c.name)}</div><div class="cd-st chip ok">${edhPct(d, c.name, true) != null ? edhPct(d, c.name, true) + '% de los mazos con este comandante' : 'Más comunes'}</div>
        <div class="cd-addto">${[['main', 'Al Mazo'], ['side', 'Al Sideboard'], ['maybe', 'Al Maybeboard'], ['wish', 'A la wishlist']].map(([t, l]) => `<button class="btn sm ${t === 'main' ? 'primary' : ''}" data-act="topAdd" data-deck="${d.id}" data-card="${esc(c.name)}" data-to="${t}">${I.plus}${l}</button>`).join('')}</div>`
     : inv
@@ -2903,8 +2956,17 @@ function renderDetail(){
               return `<button class="btn sm ${on ? 'on-wish' : ''}" data-act="toggleStar" data-deck="${d.id}" data-card="${esc(c.name)}" data-board="${board}">${emb(on ? 'purple' : 'dim', on ? 'star' : 'staro', 16)}${on ? 'En wishlist' : 'A la wishlist'}</button>`; })()}
             <button class="btn sm danger" data-act="deckRemove" data-deck="${d.id}" data-card="${esc(c.name)}" data-from="${board}">${I.trash}Quitar ${board === 'main' ? 'del mazo' : ''}</button>
           </div></div>` : ''}
+        ${wish ? `<div class="cd-sec"><h4>En tu wishlist</h4>
+          <div class="cd-deck">
+            <div class="cd-qty"><button class="btn sm" data-act="wishQty" data-card="${esc(c.name)}" data-d="-1" aria-label="Una copia menos">−</button><b>${c.qty}</b><button class="btn sm" data-act="wishQty" data-card="${esc(c.name)}" data-d="1" aria-label="Una copia más">+</button><span>por conseguir</span></div>
+            <button class="btn sm" data-act="bought" data-card="${esc(c.name)}" title="Suma estas copias a tu inventario y la quita de la wishlist">${I.bag}Ya la compré</button>
+            <button class="btn sm danger" data-act="delWish" data-card="${esc(c.name)}">${I.trash}Quitar</button>
+          </div>
+          <div class="cd-chips" style="margin-top:8px">${Object.entries(wE.decks || {}).map(([id, n]) => { const [did, b] = id.split('~'); const dd = data.decks.find(x => x.id === did); return dd ? `<span class="chip mana">${esc(dd.name)}${b ? ' · ' + boardName(b) : ''}${n > 1 ? ' ×' + n : ''}</span>` : ''; }).join('')}${wE.manual ? `<span class="chip">Manual ×${wE.manual}</span>` : ''}</div>
+          ${wE.note ? `<p class="hint" style="margin-top:6px">Nota: ${esc(wE.note)}</p>` : ''}
+        </div>` : ''}
         <div class="cd-sec"><h4>En tu colección</h4>
-          <div class="cd-chips"><span class="chip">Tengo ${i.owned}</span><span class="chip info">Libres ${Math.max(0, i.free)}</span><span class="chip ok">Asignadas ${i.used}</span>${!inv && c.qty > 1 ? `<span class="chip">Este mazo usa ${c.qty}</span>` : ''}${totalVal ? `<span class="chip" title="Según las versiones registradas">Valor US$ ${totalVal.toFixed(2)}</span>` : ''}</div>
+          <div class="cd-chips"><span class="chip">Tengo ${i.owned}</span><span class="chip info">Libres ${Math.max(0, i.free)}</span><span class="chip ok">Asignadas ${i.used}</span>${d && !inv && !top && !wish && c.qty > 1 ? `<span class="chip">Este mazo usa ${c.qty}</span>` : ''}${totalVal ? `<span class="chip" title="Según las versiones registradas">Valor US$ ${totalVal.toFixed(2)}</span>` : ''}</div>
           <div class="cd-chips" style="margin-top:6px">${myDecks.map(x => `<span class="chip mana">${esc(x.name)}</span>`).join('')}</div>
           ${inv && data.inv[key(c.name)] ? `<div class="cd-cat"><span>${I.tag}Categorías</span><div class="cd-cats">${(data.invCats || []).map(x => `<button class="typebtn ${hasCat(c, x) ? 'on' : ''}" data-act="invToggleCat" data-names="${esc(JSON.stringify([c.name]))}" data-c="${esc(x)}">${hasCat(c, x) ? '✓ ' : ''}${esc(x)}</button>`).join('')}<button class="typebtn add" data-act="invCatNew" data-names="${esc(JSON.stringify([c.name]))}">${I.plus}Nueva</button></div></div>` : ''}
         </div>
@@ -2917,7 +2979,7 @@ function renderDetail(){
           ${e.setName ? `<span class="chip">${esc(e.setName)}</span>` : ''}
           ${e.gc ? `<span class="chip warn" title="Carta marcada como Game Changer en Commander">Game Changer</span>` : ''}
         </div>${e.edhUrl ? `<a class="cd-link" href="${esc(e.edhUrl)}" target="_blank" rel="noopener">Ver en EDHREC ↗</a>` : ''}</div>` : ''}
-        ${(inv && data.inv[key(c.name)]) || (!inv && !top && !e.missing) ? `<div class="cd-sec"><h4>Versiones</h4><div id="cdVers">${versionsHtml(c.name, inv ? 'inv' : 'deck', c.print)}</div></div>` : ''}
+        ${(inv && data.inv[key(c.name)]) || (!inv && !top && !wish && !e.missing) ? `<div class="cd-sec"><h4>Versiones</h4><div id="cdVers">${versionsHtml(c.name, inv ? 'inv' : 'deck', c.print)}</div></div>` : ''}
       </div>
     </div>`;
   if($('#modal-root .modal.cdm')) $('#modal-root .modal.cdm').innerHTML = html;
@@ -3093,6 +3155,26 @@ function deckModal(d){
 }
 
 // ---------- Agregar cartas a un mazo: buscar, pegar lista o subir archivo ----------
+// Lista del mazo en texto (formato Moxfield / Archidekt): mazo con comandante, luego SIDEBOARD y MAYBEBOARD
+const cardLineM = c => `${c.qty} ${c.name}${c.set && c.cn ? ` (${String(c.set).toUpperCase()}) ${c.cn}` : ''}`;
+function deckText(d){
+  const main = [...d.cards].sort((a, b) => (b.cmdr ? 1 : 0) - (a.cmdr ? 1 : 0) || a.name.localeCompare(b.name));
+  let t = main.map(cardLineM).join('\n');
+  if((d.side || []).length) t += '\n\nSIDEBOARD:\n' + d.side.map(cardLineM).join('\n');
+  if((d.maybe || []).length) t += '\n\nMAYBEBOARD:\n' + d.maybe.map(cardLineM).join('\n');
+  return t;
+}
+function deckRows(d){
+  const row = (c, b) => ({ nombre:c.name, cantidad:c.qty, set: c.set ? String(c.set).toUpperCase() : '', número:c.cn || '', sección: c.cmdr ? 'Comandante' : boardName(b),
+    tipo:(cat[key(c.name)] || {}).type || '', 'precio US$': ((c.print && cat[c.print]) || cat[key(c.name)] || {}).price || '' });
+  return [...d.cards.map(c => row(c, 'main')), ...(d.side || []).map(c => row(c, 'side')), ...(d.maybe || []).map(c => row(c, 'maybe'))];
+}
+function copyText(t, okMsg){
+  const done = () => toast(okMsg || 'Copiado.');
+  if(navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, () => fallback());
+  else fallback();
+  function fallback(){ const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); done(); }catch(e){ toast('No se pudo copiar; selecciona el texto y cópialo.'); } ta.remove(); }
+}
 function addCardsModal(d, tab, board0){
   if(!d) return;
   let tgt = board0 || 'main';
@@ -3120,16 +3202,23 @@ function addCardsModal(d, tab, board0){
       <textarea class="input" id="adList" rows="7" spellcheck="false" placeholder="1 Sol Ring (C21) 263&#10;1 Arcane Signet&#10;8 Swamp"></textarea>
       <div class="ac-row" style="justify-content:space-between"><p class="hint" style="margin:0">Una carta por línea: <b>cantidad + nombre</b>, opcional <b>(SET) número</b>.</p><button class="btn" id="adPaste">Pasar a la lista</button></div>
       <div class="check" id="adPasteChk"></div>
+      <details class="cur-list" open>
+        <summary>${I.edit}Lista actual del mazo · para copiar a Moxfield</summary>
+        <textarea class="input" id="adCur" rows="7" readonly spellcheck="false">${esc(deckText(d))}</textarea>
+        <div class="ac-row" style="justify-content:flex-end"><button class="btn sm" type="button" id="adCopy">Copiar lista</button></div>
+      </details>
     </div>
     <div class="ac-pane" data-p="file">
       <div class="dropzone" id="adDz">${I.file}<div style="margin-top:8px">Arrastra tu archivo aquí o <b style="color:var(--honey-2)">elige uno</b></div><div class="hint">.csv o .xlsx con columnas <b>nombre</b> y <b>cantidad</b> (opcional set y número) · .txt con una carta por línea</div></div>
       <input type="file" id="adFile" accept=".csv,.xlsx,.xls,.txt" class="hidden">
       <div class="check" id="adFileChk"></div>
+      <div class="ac-row" style="justify-content:space-between;margin-top:10px"><p class="hint" style="margin:0">¿Quieres las cartas actuales en Excel? Sirve para respaldarlas o editarlas y volver a subirlas.</p><button class="btn sm" type="button" data-act="exportDeckXls" data-id="${d.id}">${I.download}Descargar Excel</button></div>
     </div>
     <label class="f" style="margin-top:14px">Por agregar <span id="adCount" class="hint"></span></label>
     <div class="ac-queue" id="adQueue"></div>
     <div class="check" id="adChk"></div>
     <div class="modal-actions"><button class="btn ghost" data-act="closeModal">Cancelar</button><button class="btn primary" id="adSave" disabled>Agregar al mazo</button></div>`, true);
+  $('#adCopy').onclick = () => copyText($('#adCur').value, 'Lista copiada. Pégala en Moxfield (Import / Bulk edit).');
   let mode = 'add';
   let nowCards = boardList(d, tgt).filter(c => !c.cmdr).reduce((a, c) => a + c.qty, 0);
   document.querySelectorAll('#adBoard button').forEach(b => b.onclick = () => {
@@ -3760,7 +3849,29 @@ const actions = {
     if(!confirm(`¿Quitar ${name} de tu inventario?`)) return;
     delete data.inv[key(name)]; saveData(); render();
   },
-  delWish(el){ delete data.wish[key(el.dataset.card)]; saveData(); render(); },
+  exportDeckXls(el){ const d = data.decks.find(x => x.id === el.dataset.id); if(!d) return; downloadSheet(deckRows(d), 'mazo_' + d.name.replace(/[^\w\-]+/g, '_'), 'Mazo'); },
+  delWish(el){ const nm = el.dataset.card; delete data.wish[key(nm)]; wishSel.delete(key(nm)); saveData(); render(); wishDetailAfter(nm); },
+  wishDetail(el){ openWishDetail(el.dataset.card); },
+  wishSelClear(){ wishSel.clear(); wishDelSure = false; renderWishBody(); },
+  wishSelDel(){
+    if(!wishDelSure){ wishDelSure = true; syncWishSel([...wishSel]); return; }
+    const n = wishSel.size; wishSel.forEach(k => delete data.wish[k]); wishSel.clear(); wishDelSure = false;
+    saveData(); render(); toast(`Se quitaron ${n} carta(s) de tu wishlist.`);
+  },
+  copyWish(el){
+    const L = wishList(el && el.dataset.sel === '1');
+    if(!L.length){ toast('Tu wishlist está vacía.'); return; }
+    copyText(L.map(w => `${wishTotal(w)} ${w.name}`).join('\n'), `${L.length} carta(s) copiadas. Pégalas en Moxfield.`);
+  },
+  wishQty(el){
+    const w = data.wish[key(el.dataset.card)]; if(!w) return;
+    const d = +el.dataset.d;
+    if(d > 0) w.manual = (w.manual || 0) + 1;
+    else if(w.manual > 0) w.manual--;
+    else { const ks = Object.keys(w.decks || {}); const k = ks[ks.length - 1]; if(k){ w.decks[k]--; if(w.decks[k] <= 0) delete w.decks[k]; } }
+    if(!wishTotal(w)){ delete data.wish[key(w.name)]; saveData(); render(); wishDetailAfter(w.name); return; }
+    saveData(); renderDetail(); renderKeepScroll();
+  },
   invSelClear(){ invSel.clear(); invDelSure = false; renderInvBody(); },
   invSelDel(){
     if(!invDelSure){ invDelSure = true; syncInvSel([...invSel]); return; }
@@ -3778,8 +3889,8 @@ const actions = {
   bought(el){
     const k = key(el.dataset.card), w = data.wish[k]; if(!w) return;
     const q = wishTotal(w);
-    data.inv[k] = { name:w.name, qty: ((data.inv[k] || {}).qty || 0) + q };
-    delete data.wish[k]; saveData(); render();
+    data.inv[k] = { ...(data.inv[k] || { name:w.name }), qty: ((data.inv[k] || {}).qty || 0) + q };
+    delete data.wish[k]; wishSel.delete(k); saveData(); render(); wishDetailAfter(w.name);
     toast(`${q} × ${w.name} pasaron a tu inventario. Ya puedes asignarlas en tus mazos.`);
   },
   // Todo el inventario (sin filtros). Las dos primeras columnas sirven para volver a cargarlo.
@@ -3797,10 +3908,11 @@ const actions = {
     downloadSheet(rows, 'inventario_manabeer_' + f, 'Inventario');
     toast(`Descargando ${rows.length} cartas (${rows.reduce((a, r) => a + r.cantidad, 0)} copias).`);
   },
-  exportWish(){
-    const rows = Object.values(data.wish).map(w => ({
-      Carta: w.name, Cantidad: wishTotal(w),
-      'Para mazos': Object.keys(w.decks || {}).map(id => (data.decks.find(d => d.id === id) || {}).name).filter(Boolean).join(', ') + (w.manual ? (Object.keys(w.decks||{}).length ? ', ' : '') + 'Manual' : ''),
+  exportWish(el){
+    const rows = wishList(el && el.dataset && el.dataset.sel === '1').map(w => ({
+      nombre: w.name, cantidad: wishTotal(w),
+      'para mazos': Object.keys(w.decks || {}).map(id => { const [did, b] = id.split('~'); const d = data.decks.find(x => x.id === did); return d ? d.name + (b ? ' · ' + boardName(b) : '') : ''; }).filter(Boolean).join(', ') + (w.manual ? (Object.keys(w.decks||{}).length ? ', ' : '') + 'Manual' : ''),
+      tipo: (cat[key(w.name)] || {}).type || '', 'precio US$': (cat[key(w.name)] || {}).price || '',
       Nota: w.note || '', Agregada: new Date(w.added).toLocaleDateString('es-MX')
     }));
     if(!rows.length){ toast('Tu wishlist está vacía.'); return; }
@@ -4634,7 +4746,7 @@ function renderGuide(){
       ['<b class="gd-big">±10</b>', 'Mantén presionado', 'Resta o suma de 10 en 10.'],
       ['<b class="gd-big">⇆</b>', 'Desliza a los lados', 'Abre daño de comandante y tus contadores: veneno, impuesto, energía, experiencia y maná.'],
       [MICO.sword, 'Espada', 'Si haces daño o ganas vidas fuera de tu turno, toca tu espada (se enciende en fuego) y luego mueve los contadores.'],
-      [MICO.undo, 'Deshacer', 'El botón ↺ junto a «Pasar turno» deshace el último movimiento.'],
+      [MICO.undo, 'Deshacer', 'El botón ↺ junto a «Pasar turno» deshace el último movimiento. Si lo último fue pasar el turno, regresa el turno al jugador anterior (con su reloj) para responder al final de su turno; luego vuelvan a pasar el turno.'],
       [MICO.dice, 'Dados', 'Menú → Dados: quién empieza, jugador al azar, d20, d6 o moneda.']
     ])}
     <p class="gd-note">La partida se guarda al terminar (o desde Menú → Terminar partida) cuando hay al menos <b>2 jugadores registrados y confirmados</b>.</p>`)}
@@ -5202,7 +5314,7 @@ function cellHtml(i){
       <div class="delta" id="dl${i}"></div>
       ${ctrChips(i)}
       ${!turnsOn() && game.starter === i ? '<div class="startflag">¡EMPIEZA!</div>' : ''}
-      ${act ? `<div class="rround rtimer">Ronda ${game.round} · ${fmtMs(Date.now() - game.turnStart)}</div><div class="pbl pbr"><button class="pundo ${game.events.length ? '' : 'off'}" data-act="mesaUndo" aria-label="Deshacer el último movimiento" title="Deshacer el último movimiento">${MICO.undo}</button><button class="turnbtn round" data-act="passTurn" aria-label="Pasar turno" title="Pasar turno">TURNO</button></div>` : ''}
+      ${act ? `<div class="rround rtimer">Ronda ${game.round} · ${fmtMs(Date.now() - game.turnStart)}</div><div class="pbl pbr"><button class="pundo ${game.events.length ? '' : 'off'} ${(game.events[game.events.length - 1] || {}).k === 'turn' ? 'back' : ''}" data-act="mesaUndo" aria-label="Deshacer el último movimiento" title="${(game.events[game.events.length - 1] || {}).k === 'turn' ? 'Regresar el turno a ' + esc(pName(game.events[game.events.length - 1].from)) : 'Deshacer el último movimiento'}">${MICO.undo}</button><button class="turnbtn round" data-act="passTurn" aria-label="Pasar turno" title="Pasar turno">TURNO</button></div>` : ''}
       ${setupT && game.phase === 'ready' && game.starter === i ? '<div class="pbl"><div class="startflag">¡EMPIEZA! · mulligan y luego PLAY</div></div>' : ''}
       ${dead ? '<div class="deadtxt">SIN<br>CERVEZA</div>' : ''}
       <div class="roll" id="roll${i}"></div>
@@ -5315,7 +5427,16 @@ function checkWinner(){
 //  · tocar − / +           → resta o suma 1 de vida
 //  · mantener presionado    → resta o suma de 10 en 10
 //  · deslizar a los lados   → modo daño de comandante para ese jugador (en su propio sentido de lectura)
-let gesture = null, suppressClickUntil = 0, suppressCell = -1, scrollDrag = null;
+// Un gesto por dedo: si dos jugadores tocan al mismo tiempo, cada uno lleva su propio temporizador
+const gestures = new Map();
+let suppressClickUntil = 0, suppressCell = -1, scrollDrag = null;
+const stopGesture = g => { if(g){ clearTimeout(g.hold); clearInterval(g.rep); g.hold = g.rep = null; } };
+const stopAllGestures = () => { gestures.forEach(stopGesture); gestures.clear(); };
+window.addEventListener('blur', stopAllGestures);
+// Respaldo: si ya no hay ningún dedo en la pantalla, nada sigue sumando o restando
+document.addEventListener('touchend', e => { if(!e.touches.length) stopAllGestures(); }, { passive:true });
+document.addEventListener('touchcancel', e => { if(!e.touches.length) stopAllGestures(); }, { passive:true });
+document.addEventListener('visibilitychange', () => { if(document.hidden) stopAllGestures(); });
 document.addEventListener('pointermove', e => {
   const d = scrollDrag; if(!d) return;
   const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
@@ -5337,14 +5458,22 @@ document.addEventListener('pointerdown', e => {
   const btn = e.target.closest('.lifebtn');
   if(btn) e.preventDefault();
   const pr = cell.querySelector('.prot'), side = Math.abs(+cell.dataset.rot) === 90, rc = cell.getBoundingClientRect();
-  const g = gesture = { i: +cell.dataset.i, rot: +cell.dataset.rot, x0: e.clientX, y0: e.clientY, btn, moved:false, held:false, swiped:false, rep:null, hold:null, drag:false, lx:0, w: side ? rc.height : rc.width, onButton: !!e.target.closest('button:not(.lifebtn)') };
+  stopGesture(gestures.get(e.pointerId));
+  const g = { i: +cell.dataset.i, rot: +cell.dataset.rot, x0: e.clientX, y0: e.clientY, btn, moved:false, held:false, swiped:false, rep:null, hold:null, drag:false, lx:0, w: side ? rc.height : rc.width, onButton: !!e.target.closest('button:not(.lifebtn)') };
+  gestures.set(e.pointerId, g);
   if(btn){
-    const i = +btn.dataset.i, d = +btn.dataset.d;
-    g.hold = setTimeout(() => { if(g.moved) return; g.held = true; changeLife(i, d * 10); g.rep = setInterval(() => changeLife(i, d * 10), 600); }, 550);
+    const i = +btn.dataset.i, d = +btn.dataset.d, pid = e.pointerId;
+    g.hold = setTimeout(() => {
+      if(g.moved || gestures.get(pid) !== g) return;
+      g.held = true; changeLife(i, d * 10);
+      // Se repite solo mientras ese mismo dedo siga presionando (máximo 30 s por seguridad)
+      const t0 = Date.now();
+      g.rep = setInterval(() => { if(gestures.get(pid) !== g || Date.now() - t0 > 30000){ stopGesture(g); return; } changeLife(i, d * 10); }, 600);
+    }, 550);
   }
 }, { passive:false });
 document.addEventListener('pointermove', e => {
-  const g = gesture; if(!g) return;
+  const g = gestures.get(e.pointerId); if(!g) return;
   const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
   if(!g.moved && Math.hypot(dx, dy) > 12){ g.moved = true; if(!g.held) clearTimeout(g.hold); }
   if(g.swiped || g.held) return;
@@ -5359,10 +5488,10 @@ document.addEventListener('pointermove', e => {
     const recv = cell.querySelector('.cmdrecv'); if(recv){ recv.style.transition = 'none'; recv.style.transform = `translateX(${lx}px)`; recv.style.opacity = Math.max(.3, 1 - Math.abs(lx) / g.w); }
   }
 });
-const endGesture = () => {
-  const g = gesture; if(!g) return;
-  gesture = null;
-  clearTimeout(g.hold); clearInterval(g.rep);
+const endGesture = e => {
+  const g = gestures.get(e.pointerId); if(!g) return;
+  gestures.delete(e.pointerId);
+  stopGesture(g);
   if(g.drag){
     suppressClickUntil = Date.now() + 350; suppressCell = g.i;
     const cell = $('#pc' + g.i), T = game.cmdTarget, far = Math.abs(g.lx) > Math.min(140, g.w * .3);
@@ -5381,7 +5510,7 @@ const endGesture = () => {
   if(g.btn && !g.held) changeLife(+g.btn.dataset.i, +g.btn.dataset.d);
 };
 document.addEventListener('pointerup', endGesture);
-document.addEventListener('pointercancel', () => { const g = gesture; if(g){ clearTimeout(g.hold); clearInterval(g.rep); } gesture = null; });
+document.addEventListener('pointercancel', e => { stopGesture(gestures.get(e.pointerId)); gestures.delete(e.pointerId); });
 // Evita que un deslizamiento termine "tocando" un botón
 document.addEventListener('click', e => { const c = e.target.closest('.pcell'); if(c && +c.dataset.i === suppressCell && Date.now() < suppressClickUntil){ e.stopPropagation(); e.preventDefault(); } }, true);
 function toggleCmd(i){
@@ -5438,6 +5567,8 @@ function passTurn(){
   if(next === cur) return;
   const ord = seatOrder(), n = ord.length, rel = x => (ord.indexOf(x) - ord.indexOf(game.starter) + n) % n;
   const now = Date.now();
+  // Se guarda como movimiento para que ↺ pueda regresar el turno (respuestas al final del turno anterior)
+  game.events.push({ t:now, k:'turn', from:cur, to:next, r:game.round, ms: now - game.turnStart, sw: game.sword });
   game.turnLog.push({ p:cur, ms: now - game.turnStart, r: game.round });
   if(rel(next) <= rel(cur)) game.round++;
   const fromBtn = $('#pc' + cur + ' .turnbtn'), fromRect = fromBtn ? fromBtn.getBoundingClientRect() : null, fromRot = +$('#pc' + cur).dataset.rot;
@@ -5463,6 +5594,15 @@ function passTurn(){
 function syncUndo(){ document.querySelectorAll('.pundo').forEach(b => b.classList.toggle('off', !game.events.length)); }
 function undoLast(){
   const ev = game.events.pop(); if(!ev){ mesaToast('No hay movimientos para deshacer.'); return; }
+  if(ev.k === 'turn'){
+    // Regresa el turno al jugador anterior, con su reloj donde iba
+    game.turn = ev.from; game.round = ev.r; game.turnStart = Date.now() - ev.ms; game.sword = ev.sw != null ? ev.sw : null;
+    const tl = game.turnLog[game.turnLog.length - 1]; if(tl && tl.p === ev.from) game.turnLog.pop();
+    game.prompted = false; saveGameSoon();
+    game.players.forEach((_, i) => renderCell(i));
+    mesaToast(`Turno regresado a ${pName(ev.from)}. Hagan lo que falte al final de su turno y vuelvan a pasar el turno.`);
+    return;
+  }
   const p = game.players[ev.x], wasDead = isDead(p);
   if(ev.k === 'life') p.life -= ev.d;
   else if(ev.k === 'poison') p.poison = Math.max(0, p.poison - ev.d);
@@ -5495,6 +5635,7 @@ function computeStats(){
   const n = game.players.length;
   const st = game.players.map(() => ({ dealt:0, taken:0, given:0, gainSelf:0, gainFrom:0, kills:0, cmdDealt:0, poisonDealt:0, turns:0, turnMs:0, dmgTo:{}, alive:true, killedBy:null }));
   game.events.forEach(e => {
+    if(e.k === 'turn') return;
     if(e.k === 'life' || e.k === 'cmd'){
       if(e.d < 0){
         const dmg = -e.d; st[e.x].taken += dmg;
@@ -5767,7 +5908,7 @@ function saveMatch(w){
     const st = computeStats();
     players.forEach((p, i) => { p.stats = st[i]; });
     m.rounds = game.round;
-    m.events = game.events.slice(0, 2000).map(e => [e.r, e.a, e.s, e.x, e.k, e.d, e.slot || 0].join('|'));
+    m.events = game.events.filter(e => e.k !== 'turn').slice(0, 2000).map(e => [e.r, e.a, e.s, e.x, e.k, e.d, e.slot || 0].join('|'));
   }
   const local = { ...m, id:'local-' + uid() };
   matchList.unshift(local);
