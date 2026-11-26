@@ -924,6 +924,25 @@ img.avatar{object-fit:cover;padding:0}
 .cd-addto{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
 .cd-cats{display:flex;flex-wrap:wrap;gap:6px}
 .cd-cat{align-items:flex-start}
+/* ===== Enviar carta del inventario a un mazo ===== */
+.dkp-free{margin-left:auto;font-style:normal;text-transform:none;letter-spacing:0;color:var(--muted)}
+.dkp-list{min-width:270px;max-height:min(280px,42vh);overflow:auto;overscroll-behavior:contain;padding:2px 0}
+.dkp-it{display:flex;align-items:center;gap:10px;width:100%;background:none;border:none;color:var(--text);text-align:left;padding:6px 8px;border-radius:9px;cursor:pointer;font:inherit}
+.dkp-it:hover{background:rgba(242,181,46,.1)}
+.dkp-it.lock{cursor:not-allowed;opacity:.5}
+.dkp-it.lock:hover{background:none}
+.dkp-art{width:40px;height:30px;border-radius:5px;flex:none;background:var(--surface-3) center 25%/cover no-repeat;border:1px solid var(--line)}
+.dkp-txt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.dkp-txt b{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dkp-txt small{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11px}
+.dkp-txt .pip{width:14px;height:14px;font-size:8px}
+.dkp-tag{flex:none;font-size:11px;padding:2px 7px;border-radius:6px;background:var(--surface-3);color:var(--muted);white-space:nowrap}
+.dkp-tag.asig,.dkp-tag.cmdr{background:var(--ok-bg);color:var(--ok)}
+.dkp-tag.en{background:var(--info-bg);color:var(--info)}
+.dkp-empty{padding:8px 10px;color:var(--muted);font-size:13px}
+.dkp-trig{display:inline-flex;align-items:center;gap:8px}
+.dkp-trig .ico{width:16px;height:16px}
+.dkp-chev{margin-left:4px;color:var(--muted)}
 .pop-chk{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--muted);flex:none;position:relative}
 .pop-chk.on{background:var(--honey);border-color:var(--honey)}
 .pop-chk.on::after{content:"";position:absolute;left:4px;top:1px;width:5px;height:9px;border:solid #2a1a05;border-width:0 2px 2px 0;transform:rotate(45deg)}
@@ -2622,13 +2641,59 @@ const popItem = (label, act, attrs, cls) => `<button class="pop-it ${cls || ''}"
 function invMenuHtml(names){
   const cats = data.invCats || [], one = names.length === 1 ? data.inv[key(names[0])] : null;
   const enc = esc(JSON.stringify(names));
-  return `${one ? `<div class="pop-h">${esc(one.name)}</div>` + popItem(`${I.search}Ver detalle`, 'invDetail', `data-card="${esc(one.name)}"`) : `<div class="pop-h">${names.length} cartas</div>`}
+  return `${one ? `<div class="pop-h">${esc(one.name)}</div>` + popItem(`${I.search}Ver detalle`, 'invDetail', `data-card="${esc(one.name)}"`) + `<div class="pop-sep"></div>${sendDeckHead(one.name)}${sendDeckList(one.name)}<div class="pop-sep"></div>` : `<div class="pop-h">${names.length} cartas</div>`}
     <div class="pop-sub">${I.tag}Asignar categoría</div>
     ${cats.map(c => { const n = names.filter(nm => hasCat(data.inv[key(nm)], c)).length, st = n === names.length ? 'on' : n ? 'some' : '';
       return popItem(`<span class="pop-chk ${st}"></span>${esc(c)}`, 'invToggleCat', `data-names="${enc}" data-c="${esc(c)}"`); }).join('')}
     ${popItem(`${I.plus}Nueva categoría…`, 'invCatNew', `data-names="${enc}"`)}
     ${names.some(n => catsOf(data.inv[key(n)]).length) ? popItem('Quitar todas las categorías', 'invSetCat', `data-names="${enc}" data-c=""`) : ''}
     ${one ? `<div class="pop-sep"></div>${popItem(`${I.trash}Quitar del inventario`, 'delInv', `data-card="${esc(one.name)}"`, 'danger')}` : ''}`;
+}
+// ---------- Enviar una carta del inventario a un mazo ----------
+// Relación de la carta con un mazo: si ya está en el main (asignada o no) o es el comandante, no se puede volver a enviar.
+// En sideboard o maybeboard solo se avisa: sí se puede mandar al main.
+const icoDeck = () => I.nDecks.replace('<svg ', '<svg class="ico" ');
+function deckRelation(d, name){
+  const k = key(name), cards = d.cards || [];
+  if(cards.some(c => c.cmdr && key(c.name) === k)) return { st:'cmdr', t:'Comandante', lock:true };
+  const m = cards.find(c => !c.cmdr && key(c.name) === k);
+  if(m) return (m.assigned || 0) > 0 ? { st:'asig', t:'Asignada', lock:true } : { st:'en', t:'En el mazo', lock:true };
+  if((d.side || []).some(c => key(c.name) === k)) return { st:'side', t:'En sideboard', lock:false };
+  if((d.maybe || []).some(c => key(c.name) === k)) return { st:'maybe', t:'En maybeboard', lock:false };
+  return { st:'', t:'', lock:false };
+}
+function sendDeckHead(name){
+  const f = Math.max(0, invInfo(name).free);
+  return `<div class="pop-sub">${icoDeck()}Enviar a mazo<em class="dkp-free">${f ? `${f} libre${f > 1 ? 's' : ''}` : 'Sin copias libres'}</em></div>`;
+}
+// Lista desplegable con todos los mazos: primero los que se pueden elegir (A–Z) y al final los bloqueados
+function sendDeckList(name){
+  if(!data.decks.length) return `<div class="dkp-empty">Aún no tienes mazos.</div>${popItem(`${I.plus}Crear un mazo`, 'sendNewDeck')}`;
+  const rows = data.decks.map(d => ({ d, r: deckRelation(d, name) }));
+  rows.sort((a, b) => (a.r.lock - b.r.lock) || (a.d.name || '').localeCompare(b.d.name || '', 'es'));
+  return `<div class="dkp-list">${rows.map(({ d, r }) => {
+    const art = deckArt(d);
+    const attrs = r.lock ? `disabled aria-disabled="true" title="${r.t}: ya está en este mazo"` : `data-act="sendDeck" data-deck="${esc(d.id)}" data-card="${esc(name)}" title="Enviar a ${esc(d.name)}"`;
+    return `<button class="dkp-it ${r.lock ? 'lock' : ''}" ${attrs}>
+      <span class="dkp-art" ${art ? `style="background-image:url('${esc(art)}')"` : ''}></span>
+      <span class="dkp-txt"><b>${esc(d.name)}</b><small>${pips(deckColors(d))}${d.format ? esc(d.format) : ''}</small></span>
+      ${r.t ? `<span class="dkp-tag ${r.st}">${r.t}</span>` : ''}
+    </button>`; }).join('')}</div>`;
+}
+let lastSent = null;
+function toastSent(msg){
+  document.querySelectorAll('.toast.undo').forEach(t => t.remove());
+  const el = document.createElement('div');
+  el.className = 'toast undo'; el.innerHTML = `<span>${esc(msg)}</span><button class="btn sm" data-act="undoSendDeck">Deshacer</button>`;
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), 6000);
+}
+function afterSendDeck(name){
+  if(view.tab === 'inv') renderKeepScroll();
+  if(cdState && cdState.mode === 'inv') renderDetail();
+  const pop = $('#pop');
+  if(pop && pop.dataset.kind === 'invMenu') pop.innerHTML = invMenuHtml([name]);   // el menú se queda abierto con las etiquetas al día
+  else if(pop && pop.dataset.kind === 'sendPick') closePop();
 }
 // Agrega una categoría (c) a las cartas, o con c vacío les quita todas
 function setInvCat(names, c){
@@ -2964,6 +3029,10 @@ function renderDetail(){
           </div>
           <div class="cd-chips" style="margin-top:8px">${Object.entries(wE.decks || {}).map(([id, n]) => { const [did, b] = id.split('~'); const dd = data.decks.find(x => x.id === did); return dd ? `<span class="chip mana">${esc(dd.name)}${b ? ' · ' + boardName(b) : ''}${n > 1 ? ' ×' + n : ''}</span>` : ''; }).join('')}${wE.manual ? `<span class="chip">Manual ×${wE.manual}</span>` : ''}</div>
           ${wE.note ? `<p class="hint" style="margin-top:6px">Nota: ${esc(wE.note)}</p>` : ''}
+        </div>` : ''}
+        ${inv ? `<div class="cd-sec"><h4>Enviar a un mazo</h4>
+          <button class="btn dkp-trig" data-act="sendDeckPick" data-card="${esc(c.name)}">${icoDeck()}Elige un mazo<span class="dkp-chev">▾</span></button>
+          <p class="hint" style="margin-top:6px">${Math.max(0, i.free) ? `Se agrega al mazo sin asignar. Tienes ${Math.max(0, i.free)} libre${Math.max(0, i.free) > 1 ? 's' : ''}.` : 'No tienes copias libres: se agregará al mazo como faltante.'}</p>
         </div>` : ''}
         <div class="cd-sec"><h4>En tu colección</h4>
           <div class="cd-chips"><span class="chip">Tengo ${i.owned}</span><span class="chip info">Libres ${Math.max(0, i.free)}</span><span class="chip ok">Asignadas ${i.used}</span>${d && !inv && !top && !wish && c.qty > 1 ? `<span class="chip">Este mazo usa ${c.qty}</span>` : ''}${totalVal ? `<span class="chip" title="Según las versiones registradas">Valor US$ ${totalVal.toFixed(2)}</span>` : ''}</div>
@@ -3628,6 +3697,7 @@ const actions = {
   toggleColor(el){ const c = el.dataset.c; deckFilter.colors.has(c) ? deckFilter.colors.delete(c) : deckFilter.colors.add(c); renderDecks(); },
   statusFilter(el){ view.statusFilter = el.dataset.s || null; renderDeck(); },
   newDeck(){ if(guard('crear mazos')) return; deckModal(null); },
+  sendNewDeck(){ closePop(); closeModal(); actions.newDeck(); },
   editDeck(el){ deckModal(data.decks.find(x => x.id === el.dataset.id)); },
   addCards(el){ addCardsModal(data.decks.find(x => x.id === el.dataset.id), el.dataset.tab || 'search', el.dataset.board || (deckShown.id === el.dataset.id ? deckShown.board : 'main')); },
   deleteDeck(el){
@@ -3834,7 +3904,39 @@ const actions = {
     if(invFilter.cat === c) invFilter.cat = '';
     saveData(); data.invCats.length ? manageCatsModal() : closeModal(); render();
   },
-  invMenu(el){ openPop(el, invMenuHtml([el.dataset.card])); },
+  invMenu(el){ openPop(el, invMenuHtml([el.dataset.card])); const p = $('#pop'); if(p) p.dataset.kind = 'invMenu'; },
+  sendDeckPick(el){
+    const nm = el.dataset.card; if(!nm) return;
+    openPop(el, `<div class="pop-h">Enviar ${esc(nm)} a…</div>${sendDeckList(nm)}`);
+    const p = $('#pop'); if(!p) return;
+    p.dataset.kind = 'sendPick';
+    const r = el.getBoundingClientRect(), w = p.offsetWidth;   // se abre alineada al botón, como lista desplegable
+    p.style.left = Math.max(8, Math.min(r.left, innerWidth - 8 - w)) + 'px';
+  },
+  sendDeck(el){
+    if(guard('enviar cartas a tus mazos')) return;
+    const d = data.decks.find(x => x.id === el.dataset.deck), nm = el.dataset.card; if(!d || !nm) return;
+    const rel = deckRelation(d, nm);
+    if(rel.lock){ toast(`${nm} ya está en ${d.name}.`); return; }
+    const card = { name: (data.inv[key(nm)] || {}).name || nm, qty:1, assigned:0 };
+    d.cards.push(card); d.updated = Date.now(); saveData();
+    lastSent = { deckId:d.id, card };
+    const free = invInfo(nm).free;
+    toastSent(`${card.name} → ${d.name}. ` + (free > 0 ? 'Quedó sin asignar; asígnale una copia desde el mazo.' : 'No tienes copias libres: quedó en el mazo como faltante.'));
+    afterSendDeck(nm);
+  },
+  undoSendDeck(){
+    const s = lastSent; lastSent = null;
+    document.querySelectorAll('.toast.undo').forEach(t => t.remove());
+    if(!s) return;
+    const d = data.decks.find(x => x.id === s.deckId); if(!d) return;
+    const i = d.cards.indexOf(s.card);
+    if(i < 0){ toast('Esa carta ya no está en el mazo.'); return; }
+    if((s.card.assigned || 0) > 0 || s.card.qty !== 1){ toast(`${s.card.name} ya cambió en ${d.name}; quítala desde el mazo.`); return; }
+    d.cards.splice(i, 1); d.updated = Date.now(); saveData();
+    afterSendDeck(s.card.name);
+    toast(`Listo, ${s.card.name} salió de ${d.name}.`);
+  },
   invSelCat(el){ openPop(el, invMenuHtml([...invSel].map(k => (data.inv[k] || {}).name).filter(Boolean))); },
   invToggleCat(el){ let names = []; try{ names = JSON.parse(el.dataset.names); }catch(e){} toggleInvCat(names, el.dataset.c); },
   invSetCat(el){ let names = []; try{ names = JSON.parse(el.dataset.names); }catch(e){} setInvCat(names, el.dataset.c); },
